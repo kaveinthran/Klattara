@@ -8,11 +8,11 @@ This community fork tracks **RetroBunn/Klattara**, the original project. It chec
 
 ## Build and support
 
-The add-on includes **both x64 and x86 DLLs** and preserves the upstream minimum NVDA **2025.1** and last-tested **2026.2** declarations. The Rust/static-CRT configuration, engine and driver remain upstream code. The automated community build changes only manifest packaging metadata: an increasing numeric community version, label and homepage.
+The add-on includes **both x64 and x86 DLLs** and preserves the upstream minimum NVDA **2019.3** and last-tested **2026.3** declarations. The Rust/static-CRT configuration, engine and driver remain upstream code. The automated community build changes only manifest packaging metadata: an increasing numeric community version, label and homepage.
 
-The test setup is pinned in nvda-test-sources.json. Python 3.13 x64 tests the 64-bit DLL against official NVDA 2026.2 source; Python 3.11 x86 tests the 32-bit DLL against official NVDA 2025.1 source. Release-mode Rust workspace tests run on x64, with engine and C-interface tests also on x86. The original upstream builder assembles the add-on and runs both driver suites. A small trusted bootstrap routes its two `py` launcher calls to the exact setup-python executable paths, avoiding runner registry ambiguity without changing upstream build/test files. Real NVDA modules are used with stand-ins for runtime/audio services; live NVDA speech and installation are not established by these tests.
+The test setup is pinned in `nvda-test-sources.json`. The upstream builder builds the x64 DLL with stable Rust and the x86 DLL for `i686-win7-windows-msvc` with nightly Rust and `rust-src`. It runs the x64 driver suite against NVDA 2026.3 with Python 3.13, and the x86 suites against NVDA 2025.1 and 2024.4 with Python 3.11 and NVDA 2023.3 and 2019.3 with Python 3.7. The fork uses the pinned 2026.3 release in the builder's `nvda-master` folder to match the declared last-tested release. The launcher adapter routes each selector to the exact interpreter installed by setup-python. Release-mode Rust tests also run for the x64 workspace and for the engine and C interface on the standard i686 Windows target.
 
-NVDA sources are test dependencies only and are never shipped. The package contains its manifest, driver, both architecture DLLs, upstream MIT licence and THIRD-PARTY-NOTICES.txt. Unexpected payload or architecture changes stop publication for review.
+The package contains the manifest, synthesizer driver, settings plugin, both DLLs and the upstream licence files. Validation checks the exact payload and compares each entry to the build inputs. NVDA sources are test dependencies and are excluded from the add-on. The driver suites use real NVDA modules with stand-ins for runtime and audio services. Live installation, speech and the settings panel require separate verification.
 
 ## Releases and change information
 
