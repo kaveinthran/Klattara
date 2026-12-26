@@ -25,10 +25,14 @@ jobs:
       build_needed: ${{ steps.upstream.outputs.build_needed }}
       previous_sha: ${{ steps.upstream.outputs.previous_sha }}
       community_version: ${{ steps.upstream.outputs.community_version }}
-      nvda_x64: ${{ steps.test_sources.outputs.nvda_x64 }}
-      nvda_x86: ${{ steps.test_sources.outputs.nvda_x86 }}
+      nvda_current: ${{ steps.test_sources.outputs.nvda_current }}
+      nvda_release_2025_1: ${{ steps.test_sources.outputs.nvda_release_2025_1 }}
+      nvda_release_2024_4: ${{ steps.test_sources.outputs.nvda_release_2024_4 }}
+      nvda_release_2023_3: ${{ steps.test_sources.outputs.nvda_release_2023_3 }}
+      nvda_release_2019_3: ${{ steps.test_sources.outputs.nvda_release_2019_3 }}
       python_x64: ${{ steps.test_sources.outputs.python_x64 }}
       python_x86: ${{ steps.test_sources.outputs.python_x86 }}
+      python_legacy: ${{ steps.test_sources.outputs.python_legacy }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -45,12 +49,13 @@ jobs:
           from pathlib import Path
           sources = json.loads(Path('.github/nvda-test-sources.json').read_text(encoding='utf-8'))
           with open(os.environ['GITHUB_OUTPUT'], 'a', encoding='utf-8') as output:
-              for arch in ('x64', 'x86'):
-                  revision = sources[arch]['revision']
-                  version = sources[arch]['python']
+              for key, source in sources.items():
+                  revision = source['revision']
                   assert re.fullmatch(r'[0-9a-f]{40}', revision)
-                  assert re.fullmatch(r'3\.[0-9]+', version)
-                  output.write(f'nvda_{arch}={revision}\npython_{arch}={version}\n')
+                  output.write(f'nvda_{key}={revision}\n')
+              output.write(f"python_x64={sources['current']['python']}\n")
+              output.write(f"python_x86={sources['release_2025_1']['python']}\n")
+              output.write(f"python_legacy={sources['release_2019_3']['python']}\n")
           PY
       - name: Check source, sync fork and decide whether to build
         id: upstream
@@ -89,20 +94,47 @@ jobs:
           path: upstream
           fetch-depth: 0
           persist-credentials: false
-      - name: Get official NVDA 2026.2 source for x64 driver tests
+      - name: Get official NVDA 2026.3 source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: nvaccess/nvda
-          ref: ${{ needs.check.outputs.nvda_x64 }}
-          path: upstream/nvda
+          ref: ${{ needs.check.outputs.nvda_current }}
+          path: upstream/nvda-master
           persist-credentials: false
-      - name: Get official NVDA 2025.1 source for x86 compatibility tests
+      - name: Get official NVDA 2025.1 source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: nvaccess/nvda
-          ref: ${{ needs.check.outputs.nvda_x86 }}
+          ref: ${{ needs.check.outputs.nvda_release_2025_1 }}
           path: upstream/nvda-release-2025.1
           persist-credentials: false
+      - name: Get official NVDA 2024.4 source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: nvaccess/nvda
+          ref: ${{ needs.check.outputs.nvda_release_2024_4 }}
+          path: upstream/nvda-release-2024.4
+          persist-credentials: false
+      - name: Get official NVDA 2023.3 source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: nvaccess/nvda
+          ref: ${{ needs.check.outputs.nvda_release_2023_3 }}
+          path: upstream/nvda-release-2023.3
+          persist-credentials: false
+      - name: Get official NVDA 2019.3 source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: nvaccess/nvda
+          ref: ${{ needs.check.outputs.nvda_release_2019_3 }}
+          path: upstream/nvda-release-2019.3
+          persist-credentials: false
+      - name: Set up Python 3.7 x86 for legacy NVDA
+        id: python_legacy
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ needs.check.outputs.python_legacy }}
+          architecture: x86
       - name: Set up Python 3.11 x86 for 32-bit NVDA
         id: python_x86
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
@@ -119,6 +151,8 @@ jobs:
         run: |
           rustup toolchain install stable --profile minimal
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          rustup toolchain install nightly --profile minimal --component rust-src
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           rustup default stable
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           rustup target add i686-pc-windows-msvc
@@ -129,14 +163,15 @@ jobs:
       - name: Test release-mode engine and C interface (x86)
         working-directory: upstream
         run: cargo test --locked --release -p klattara -p klattara-windows --target i686-pc-windows-msvc
-      - name: Build original dual-architecture add-on and run both driver suites
+      - name: Build original dual-architecture add-on and run all five NVDA driver suites
         env:
           PYTHON_X64: ${{ steps.python_x64.outputs.python-path }}
           PYTHON_X86: ${{ steps.python_x86.outputs.python-path }}
+          PYTHON_LEGACY: ${{ steps.python_legacy.outputs.python-path }}
         run: |
           & $env:PYTHON_X64 automation/.github/scripts/auto_release.py prepare --source upstream
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $env:PYTHON_X64 automation/.github/scripts/build_upstream.py --source upstream --python-x64 $env:PYTHON_X64 --python-x86 $env:PYTHON_X86
+          & $env:PYTHON_X64 automation/.github/scripts/build_upstream.py --source upstream --python-x64 $env:PYTHON_X64 --python-x86 $env:PYTHON_X86 --python-legacy $env:PYTHON_LEGACY
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Inspect both DLLs, provenance and licences and prepare release
         env:

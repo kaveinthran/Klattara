@@ -21,6 +21,7 @@ UPSTREAM = "RetroBunn/Klattara"
 DESTINATION = "kaveinthran/Klattara"
 PAYLOAD = {
     "manifest.ini", "synthDrivers/klattara/__init__.py",
+    "globalPlugins/klattaraSettings/__init__.py",
     "synthDrivers/klattara/x64/klattara.dll", "synthDrivers/klattara/x86/klattara.dll",
     "LICENSE", "THIRD-PARTY-NOTICES.txt",
 }
@@ -39,10 +40,11 @@ def sha256(path):
 def nvda_test_sources(root):
     path = root / ".github/nvda-test-sources.json"
     sources = json.loads(path.read_text(encoding="utf-8"))
-    if set(sources) != {"x64", "x86"}:
-        raise ValueError("NVDA test-source configuration must declare x86 and x64")
-    for architecture, details in sources.items():
-        if set(details) != {"revision", "release", "python", "architecture"} or \
+    if set(sources) != {"current", "release_2025_1", "release_2024_4", "release_2023_3", "release_2019_3"}:
+        raise ValueError("NVDA test-source configuration must declare all five NVDA releases")
+    for key, details in sources.items():
+        architecture = "x64" if key == "current" else "x86"
+        if set(details) != {"revision", "release", "python", "architecture", "folder"} or \
                 details["architecture"] != architecture or \
                 not re.fullmatch(r"\d{4}\.\d+", details["release"]) or \
                 not re.fullmatch(r"\d+\.\d+", details["python"]):
@@ -369,7 +371,7 @@ def package(source, output, source_sha):
             if name == "synthDrivers/klattara/x64/klattara.dll":
                 expected = source / "target/release/klattara.dll"
             elif name == "synthDrivers/klattara/x86/klattara.dll":
-                expected = source / "target/i686-pc-windows-msvc/release/klattara.dll"
+                expected = source / "target/i686-win7-windows-msvc/release/klattara.dll"
             elif name in {"LICENSE", "THIRD-PARTY-NOTICES.txt"}:
                 expected = source / name
             else:
@@ -385,7 +387,7 @@ def package(source, output, source_sha):
             "upstream_version": context["upstream_version"], "previous_sha": context["previous_sha"],
             "minimum_nvda": values["minimumnvdaversion"], "last_tested_nvda": values["lasttestednvdaversion"],
             "package": original.name, "sha256": sha256(original),
-            "architecture": "i686-pc-windows-msvc and x86_64-pc-windows-msvc",
+            "architecture": "i686-win7-windows-msvc and x86_64-pc-windows-msvc",
             "nvda_test_sources": test_sources,
             "built_at": datetime.now(timezone.utc).isoformat(),
             "workflow_run": f"https://github.com/{DESTINATION}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}"}
@@ -437,7 +439,7 @@ def validate_artifact(root, source_sha):
         raise ValueError("Artifact version mismatch")
     if info.get("minimum_nvda") != values["minimumnvdaversion"] or \
             info.get("last_tested_nvda") != values["lasttestednvdaversion"] or \
-            info.get("architecture") != "i686-pc-windows-msvc and x86_64-pc-windows-msvc" or \
+            info.get("architecture") != "i686-win7-windows-msvc and x86_64-pc-windows-msvc" or \
             info.get("nvda_test_sources") != nvda_test_sources(Path(__file__).resolve().parents[2]):
         raise ValueError("Artifact compatibility metadata mismatch")
     if sha256(root / name) != info.get("sha256") or (root / name).read_bytes() != (root / "klattara.nvda-addon").read_bytes():
@@ -576,7 +578,7 @@ def publish(root, source_sha):
         f"[{source_sha[:12]}](https://github.com/{UPSTREAM}/commit/{source_sha}).\n\n"
         f"Download **klattara.nvda-addon** below. Requires **NVDA {info['minimum_nvda']} or later**. "
         "Open the file, follow installation prompts, restart NVDA when requested, then select Klattara in Speech settings.\n\n"
-        "Trusted automation regression tests, release-mode Rust tests and both architecture-specific NVDA driver suites passed. "
+        "Trusted automation regression tests, release-mode Rust tests and all five NVDA driver suites passed. "
         "ZIP integrity, source identity, payload, x86/x64 DLLs and checksums were verified. "
         "Driver tests use real NVDA Python modules with stand-ins for runtime/audio services; live NVDA speech and installation have not been checked.\n\n"
         f"[Build/test run](https://github.com/{DESTINATION}/actions/runs/{os.environ['GITHUB_RUN_ID']}). "

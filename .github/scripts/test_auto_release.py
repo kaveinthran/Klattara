@@ -30,6 +30,7 @@ def write_package(path, extra=False, x64_machine=0x8664, x86_machine=0x014C, inc
     entries = {
         "manifest.ini": b'name = klattara\nversion = 0.1.0\nminimumNVDAVersion = 2026.1\nlastTestedNVDAVersion = 2026.2\n',
         "synthDrivers/klattara/__init__.py": b"# test driver\n",
+        "globalPlugins/klattaraSettings/__init__.py": b"# settings plugin\n",
         "synthDrivers/klattara/x64/klattara.dll": pe_dll(x64_machine),
         "synthDrivers/klattara/x86/klattara.dll": pe_dll(x86_machine),
     }
@@ -264,7 +265,7 @@ class ArtifactTests(unittest.TestCase):
             if name == "synthDrivers/klattara/x64/klattara.dll":
                 path = self.source / "target/release/klattara.dll"
             elif name == "synthDrivers/klattara/x86/klattara.dll":
-                path = self.source / "target/i686-pc-windows-msvc/release/klattara.dll"
+                path = self.source / "target/i686-win7-windows-msvc/release/klattara.dll"
             elif name in {"LICENSE", "THIRD-PARTY-NOTICES.txt"}:
                 path = self.source / name
             else:
@@ -285,8 +286,9 @@ class ArtifactTests(unittest.TestCase):
         info = automation.validate_artifact(self.output, SHA)
         self.assertEqual(info["version"], "0.1.0")
         self.assertEqual(len(list(self.output.iterdir())), 9)
-        self.assertEqual(info["architecture"], "i686-pc-windows-msvc and x86_64-pc-windows-msvc")
-        self.assertEqual(set(info["nvda_test_sources"]), {"x86", "x64"})
+        self.assertEqual(info["architecture"], "i686-win7-windows-msvc and x86_64-pc-windows-msvc")
+        self.assertEqual({source["release"] for source in info["nvda_test_sources"].values()},
+                         {"2019.3", "2023.3", "2024.4", "2025.1", "2026.3"})
 
     def test_checksums_use_the_same_order_and_lf_on_windows_and_linux(self):
         path = self.output / "SHA256SUMS.txt"

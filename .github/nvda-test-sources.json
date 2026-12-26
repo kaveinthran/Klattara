@@ -1,14 +1,37 @@
 {
-  "x64": {
-    "revision": "f62c980589d1ac30babf68ad48177e9ad29a2e84",
-    "release": "2026.2",
+  "current": {
+    "revision": "4fa6daad5b3dd61772c1668794cf9bf782993f86",
+    "release": "2026.3",
     "python": "3.13",
-    "architecture": "x64"
+    "architecture": "x64",
+    "folder": "nvda-master"
   },
-  "x86": {
+  "release_2025_1": {
     "revision": "8680e63bec208df2621aef3c83d5bef8325f2a22",
     "release": "2025.1",
     "python": "3.11",
-    "architecture": "x86"
+    "architecture": "x86",
+    "folder": "nvda-release-2025.1"
+  },
+  "release_2024_4": {
+    "revision": "53461e706f0c0ac61a923c6da22bec6e349fc3dc",
+    "release": "2024.4",
+    "python": "3.11",
+    "architecture": "x86",
+    "folder": "nvda-release-2024.4"
+  },
+  "release_2023_3": {
+    "revision": "ad0dc11253b244f74d427b85db58236d3f53220e",
+    "release": "2023.3",
+    "python": "3.7",
+    "architecture": "x86",
+    "folder": "nvda-release-2023.3"
+  },
+  "release_2019_3": {
+    "revision": "9b1120f652b45fba6d432416ad7dc035a46fac2f",
+    "release": "2019.3",
+    "python": "3.7",
+    "architecture": "x86",
+    "folder": "nvda-release-2019.3"
   }
 }
