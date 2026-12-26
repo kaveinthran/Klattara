@@ -18,6 +18,8 @@ The package contains the manifest, synthesizer driver, settings plugin, both DLL
 
 Each upstream source commit gets an immutable `upstream-<full-SHA>` release. Community versions use `YEAR.MONTHDAY.RUN_NUMBER` (UTC), retaining the original upstream version and source commit in provenance and release notes. An interrupted draft retains its original numeric version and asset name across retries.
 
+The public release title and versioned installer filename use the upstream version, such as Klattara 1.9.6 and `klattara-1.9.6.nvda-addon`. The manifest retains the increasing community version for NVDA updates. The existing 1.9.6 release also keeps its original versioned URL as a compatibility alias.
+
 Every release attaches a versioned installer, stable klattara.nvda-addon alias, SHA256SUMS.txt, source.json, MIT licence, third-party notices, INSTALL.txt, full CHANGELOG.md and CURRENT_FEATURES.md. The first release includes all upstream commit messages; later releases include every full message since the previous successful automated build, plus comparison/diff links. CURRENT_FEATURES.md is an exact upstream README snapshot. Large notes remain complete in attachments if they exceed the inline-description budget.
 
 ## Permissions, failure and maintenance

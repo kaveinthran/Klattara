@@ -117,6 +117,17 @@ def release_complete(release, source_sha):
         raise ValueError("Existing published release targets a different commit")
     assets = release.get("assets", [])
     names = {asset["name"] for asset in assets if asset.get("state") == "uploaded"}
+    # The first renamed release keeps its previously distributed versioned URL.
+    if source_sha == "aa1b0cf2be66faf21ae739804366f8c9d816fb2a" and {
+        "klattara-2026.1226.111.nvda-addon", "klattara-1.9.6.nvda-addon",
+    } <= names:
+        installers = [asset for asset in assets if asset["name"] in {
+            "klattara-2026.1226.111.nvda-addon", "klattara-1.9.6.nvda-addon", "klattara.nvda-addon",
+        }]
+        if len(installers) != 3 or len({(asset.get("digest"), asset.get("size")) for asset in installers}) != 1:
+            raise ValueError("Renamed public installer differs from the original")
+        names.remove("klattara-1.9.6.nvda-addon")
+        assets = [asset for asset in assets if asset["name"] != "klattara-1.9.6.nvda-addon"]
     versioned = [name for name in names if re.fullmatch(
         r"klattara-[A-Za-z0-9][A-Za-z0-9.+_-]*\.nvda-addon", name)]
     if len(versioned) != 1 or names != FIXED_ASSETS | set(versioned) or len(assets) != len(names) or any(
@@ -379,14 +390,18 @@ def package(source, output, source_sha):
             if archive.read(name) != expected.read_bytes():
                 raise ValueError("Packaged file does not match built source")
     output.mkdir(parents=True, exist_ok=False)
-    shutil.copyfile(original, output / original.name)
+    upstream_version = context["upstream_version"]
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.+_-]{0,79}", upstream_version):
+        raise ValueError("Invalid upstream version metadata")
+    public_name = f"klattara-{upstream_version}.nvda-addon"
+    shutil.copyfile(original, output / public_name)
     shutil.copyfile(original, output / "klattara.nvda-addon")
     shutil.copyfile(source / "LICENSE", output / "LICENSE")
     shutil.copyfile(source / "THIRD-PARTY-NOTICES.txt", output / "THIRD-PARTY-NOTICES.txt")
     info = {"upstream": UPSTREAM, "source_sha": source_sha, "version": version,
             "upstream_version": context["upstream_version"], "previous_sha": context["previous_sha"],
             "minimum_nvda": values["minimumnvdaversion"], "last_tested_nvda": values["lasttestednvdaversion"],
-            "package": original.name, "sha256": sha256(original),
+            "package": public_name, "sha256": sha256(original),
             "architecture": "i686-win7-windows-msvc and x86_64-pc-windows-msvc",
             "nvda_test_sources": test_sources,
             "built_at": datetime.now(timezone.utc).isoformat(),
@@ -435,7 +450,10 @@ def validate_artifact(root, source_sha):
     if {p.name for p in entries} != expected or any(not p.is_file() or p.is_symlink() for p in entries):
         raise ValueError("Unexpected release files")
     values = inspect_package(root / name)
-    if values["version"] != info.get("version") or name != f"klattara-{values['version']}.nvda-addon":
+    expected_name = f"klattara-{info['upstream_version']}.nvda-addon"
+    if source_sha == "aa1b0cf2be66faf21ae739804366f8c9d816fb2a" and name == "klattara-2026.1226.111.nvda-addon":
+        expected_name = name  # The published provenance and checksums predate the alias.
+    if values["version"] != info.get("version") or name != expected_name:
         raise ValueError("Artifact version mismatch")
     if info.get("minimum_nvda") != values["minimumnvdaversion"] or \
             info.get("last_tested_nvda") != values["lasttestednvdaversion"] or \
@@ -588,6 +606,11 @@ def publish(root, source_sha):
     )
     full_changes = (root / "CHANGELOG.md").read_text(encoding="utf-8")
     notes = format_release_notes(notes, full_changes, source_sha)
+    notes = notes.replace(
+        "[Download klattara.nvda-addon]",
+        f"[Download {info['package']}]",
+        1,
+    ).replace(f"/{tag}/klattara.nvda-addon)", f"/{tag}/{info['package']})", 1)
     notes_path = root.parent / "release-notes.md"
     notes_path.write_text(notes, encoding="utf-8")
     if not release:
@@ -598,9 +621,11 @@ def publish(root, source_sha):
     release_path = f"repos/{DESTINATION}/releases/{release['id']}"
     run("gh", "release", "upload", tag, *[str(p) for p in sorted(root.iterdir())], "--repo", DESTINATION, "--clobber")
     verify_upload(api(release_path), root)
-    run("gh", "release", "edit", tag, "--repo", DESTINATION, "--notes-file", str(notes_path), "--draft=false", "--latest")
+    title = f"Klattara {info['upstream_version']} for NVDA ({source_sha[:12]})"
+    run("gh", "release", "edit", tag, "--repo", DESTINATION, "--title", title,
+        "--notes-file", str(notes_path), "--draft=false", "--latest")
     published = api(release_path)
-    if published.get("draft") or published.get("target_commitish") != source_sha:
+    if published.get("draft") or published.get("target_commitish") != source_sha or published.get("name") != title:
         raise ValueError("Published release identity mismatch")
     verify_upload(published, root)
     verify_tag(source_sha)

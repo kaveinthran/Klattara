@@ -50,6 +50,19 @@ class ReleaseTests(unittest.TestCase):
                 "assets": [{"name": n, "state": "uploaded", "size": 1, "digest": "sha256:" + "a" * 64} for n in
                            automation.FIXED_ASSETS | {"klattara-0.1.0.nvda-addon"}]}
 
+    def test_current_release_preserves_both_download_names_with_identical_digests(self):
+        source_sha = "aa1b0cf2be66faf21ae739804366f8c9d816fb2a"
+        release = self.complete_release()
+        release["target_commitish"] = source_sha
+        original = next(asset for asset in release["assets"] if asset["name"] == "klattara-0.1.0.nvda-addon")
+        original["name"] = "klattara-2026.1226.111.nvda-addon"
+        alias = original | {"name": "klattara-1.9.6.nvda-addon"}
+        release["assets"].append(alias)
+        self.assertTrue(automation.release_complete(release, source_sha))
+        alias["digest"] = "sha256:" + "b" * 64
+        with self.assertRaisesRegex(ValueError, "differs from the original"):
+            automation.release_complete(release, source_sha)
+
     def test_missing_and_interrupted_draft_are_retryable(self):
         self.assertFalse(automation.release_complete(None, SHA))
         self.assertFalse(automation.release_complete({"draft": True}, SHA))
@@ -274,7 +287,7 @@ class ArtifactTests(unittest.TestCase):
             path.write_bytes(content)
         (self.source / "readme.md").write_text("# Current features\n\nEnglish speech.\n", encoding="utf-8")
         (self.source / ".community-build.json").write_text(json.dumps({"source_sha": SHA, "version": "0.1.0",
-                "upstream_version": "0.1.0", "previous_sha": ""}), encoding="utf-8")
+                "upstream_version": "1.9.6", "previous_sha": ""}), encoding="utf-8")
         self.output = self.root / "release"
         result = subprocess.CompletedProcess([], 0, SHA + "\n", "")
         with patch.object(automation, "run", return_value=result), patch.object(automation, "summary"), \
@@ -285,6 +298,7 @@ class ArtifactTests(unittest.TestCase):
         self.assertFalse((self.source / ".github/nvda-test-sources.json").exists())
         info = automation.validate_artifact(self.output, SHA)
         self.assertEqual(info["version"], "0.1.0")
+        self.assertEqual(info["package"], "klattara-1.9.6.nvda-addon")
         self.assertEqual(len(list(self.output.iterdir())), 9)
         self.assertEqual(info["architecture"], "i686-win7-windows-msvc and x86_64-pc-windows-msvc")
         self.assertEqual({source["release"] for source in info["nvda_test_sources"].values()},
